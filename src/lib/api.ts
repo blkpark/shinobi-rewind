@@ -14,7 +14,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 
 export const rewindAPI = {
   cameras: () => get<Camera[]>("/api/v1/cameras"),
-  capabilities: (cameras: string[]) => get<Capability>(`/api/v1/capabilities?cameras=${encodeURIComponent(cameras.join(","))}`),
+  capabilities: (cameras: string[], date?: string) => get<Capability>(`/api/v1/capabilities?cameras=${encodeURIComponent(cameras.join(","))}${date ? `&date=${encodeURIComponent(date)}` : ""}`),
   timeline: (date: string, camera: string, signal?: AbortSignal) => get<{ segments: Segment[] }>(`/api/v1/timeline?date=${date}&camera=${encodeURIComponent(camera)}`, signal),
   recordingSummary: (from: string, to: string, cameras: string[]) => get<RecordingSummary>(`/api/v1/recording-summary?from=${from}&to=${to}&cameras=${encodeURIComponent(cameras.join(","))}`),
   events: (from: string, to: string, camera: string, signal?: AbortSignal) => get<Event[]>(`/api/v1/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&camera=${encodeURIComponent(camera)}`, signal),

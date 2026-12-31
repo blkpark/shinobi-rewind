@@ -46,6 +46,11 @@ const capabilityMessages: Record<string, string> = {
   "HLS 프록시 구성됨 · 스트림 권한은 카메라 연결 시 확인": "HLS proxy configured · stream permission is checked when connecting",
 };
 
+const indexMessages: Record<string, Record<Language, string>> = {
+  motion_index_unavailable: { ko: "이 날짜의 모션 분석 결과를 아직 확인할 수 없습니다.", en: "No verified offline motion analysis is available for this date yet." },
+  motion_index_partial: { ko: "오프라인 분석이 완료된 구간만 표시합니다.", en: "Only intervals with completed offline analysis are shown." },
+};
 export function localizeMessage(message: string, language: Language) {
+  if (indexMessages[message]) return indexMessages[message][language];
   return language === "ko" ? message : capabilityMessages[message] || message;
 }

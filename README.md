@@ -59,3 +59,49 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules, [SECURITY.md](SEC
 ## Live integration note
 
 Live mode uses Shinobi's documented `/{apiKey}/videos/{groupKey}/{monitorId}` and `/{apiKey}/events/{groupKey}/{monitorId}` routes with KST `start` and `end` bounds, decoding their `{videos:[...]}` and `{events:[...]}` envelopes. The UI intentionally does not claim motion is absent when the detector/event source is unavailable.
+
+### Optional rolling low-bitrate archive
+Set `COMPACT_ARCHIVE_ROOT` to an operator-configured, dedicated **read-only** mount in live mode. Unset or blank disables it. It must be separate from the writable favorites archive. The reader uses verified, atomically published MP4 files under `<UTC-day>/<camera-id>/<unix-start-ms>-<duration-ms>-<sha256>.mp4`. It uses the known camera IDs from Shinobi and keeps KST dates unchanged in playback. Originals are preferred in overlaps; rolling copies are yellow and labeled “Low bitrate”. Favoriting a rolling-only copy does not preserve a second permanent copy.
+
+The optional `tools/publish-compact-archive.py` command needs Python 3.11+ and FFmpeg/ffprobe. Provide a completed source file, verified camera ID and timezone-aware start, and configure a separate mounted disk, dedicated archive root, site-specific marker, storage cap and filesystem usage ceiling. The command defaults to dry-run; `--apply` encodes, verifies and publishes one file. It does not discover recordings, enable a timer, change source retention or remove any source file. Keep mounts, credentials, policies, camera settings and recordings in private deployment configuration outside this public repository.
+
+`tools/scan-compact-archive.py` runs bounded scheduled passes for Shinobi MariaDB installs that record completed local MP4s. It uses a read-only database transaction, pins both filesystem UUIDs, and treats existing valid publications as checkpoints. Its private JSON config specifies `source_mount`, `source_root`, `source_uuid`, `archive_mount`, `archive_root`, `archive_uuid`, `archive_id`, `db_container`, `group`, `cameras`, `filename_timezone_minutes`, `lookback_hours`, `delay_hours`, `batch`, `max_bytes`, and `disk_percent`. The fixed offset describes the wall time in the camera filenames and stored timestamps; validate both against a recording before enabling. Inspect the default dry run before using `--apply`. Run scheduled passes under a service manager configured to stop the whole process group; monitor unavailable clips, failed passes, backlog and disk ceilings.
+
+For executable overnight passes, set a private JSON window such as
+`"schedule": {"timezone": "Asia/Seoul", "start": "01:00", "end": "07:00"}`.
+The timezone is an IANA name and is separate from the filename offset. The start is inclusive, the end is exclusive, and an end earlier than the start is on the next calendar day. Outside the configured window, even a manual scan with `--apply` exits before touching disks, querying recordings or starting the encoder; a dry run remains available for diagnosis. Near the end, the scanner leaves time to finish/verify an already-started clip, then resumes unfinished work on the next scheduled pass. Use a short, wall-clock-triggered service timer to pick up changes to the private JSON without waiting until the next fixed calendar trigger. Omitting the setting retains unrestricted scheduling.
+
+The private settings `parallel_workers` (1–3, default 1) and `preset` (`medium`, or `veryfast` when benchmarked) can help fit a short window. Measure successful publishes per hour and source expiration during a complete night before relying on projected capacity. A faster encode alone does not guarantee throughput: the scanner also reads the source disk, verifies the entire encoded clip, syncs the target disk, and checks storage limits. The schedule changes the archive worker only, not live recording or original-file retention.
+
+Automatic expiry is off unless `expire_days` is configured and a separate `.compact-retirement-owner` marker in the newly dedicated archive root matches `archive_id`. Only expired compact copies for configured cameras in that root are eligible. Never point it at raw recordings, favorites or evidence. This tool does not change Shinobi recording settings or primary-disk retention.
+
+### Optional offline motion providers
+
+Keep camera IDs, credentials, scheduling, filesystem paths and detector
+thresholds in private operator configuration. Leave `MOTION_MODE=off`
+(the default) to leave existing Shinobi behavior unchanged. Public demo mode
+never enables local result processing.
+
+- **Internal:** an operator-run, single-clip CPU analyzer can read a completed
+  recording or verified compact copy on the same host. Run it as a separately
+  bounded low-priority job, out of the recorder process, using the private
+  flags/config documented by `tools/index-recording-motion.py --help`.
+  Do not assume that one sample establishes capacity while all cameras and
+  services are busy. Start with a small camera/window limit.
+- **External:** a separate, operator-managed worker can produce the same
+  index format, for example on a dedicated CPU/GPU host. Rewind does not
+  contact that worker, claim a GPU, send video, or trigger any remote transfer.
+  The operator configures any transfer, bandwidth cap and scheduling or
+  GPU reservation separately. Use an authenticated/private transfer if needed.
+- For either mode, set `MOTION_INDEX_ROOT` to the worker's verified result
+  folder and bind it read-only into Rewind. For `<UTC-day>/<camera-id>/<start-ms>.json`,
+  publish a bounded JSON document atomically after processing. Required keys are
+  `version: 1`, `startMs`, `endMs`, and `events` (an array of
+  `{atMs, endMs?}` records). Use POSIX epoch milliseconds for the times;
+  day/camera/file must match the authoritative clip identity. A successfully
+  analyzed clip with no detections publishes `events: []`. A missing or
+  invalid index is not a zero-motion result, and partial date coverage is labelled.
+
+Scheduling and encoder concurrency for the compact archive remain independent
+from motion-analysis provider settings; do not add both workloads at once
+without measuring the recorder, replay and disk margins.

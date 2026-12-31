@@ -109,6 +109,35 @@ func (s *Service) capabilities(w http.ResponseWriter, r *http.Request) {
 	}
 	day := time.Now().In(seoul)
 	day = time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, seoul)
+	if requested := r.URL.Query().Get("date"); requested != "" {
+		day, err = time.ParseInLocation(time.DateOnly, requested, seoul)
+		if err != nil {
+			http.Error(w, "valid date is required", http.StatusBadRequest)
+			return
+		}
+	}
+	if s.config.MotionIndexRoot != "" {
+		targets := selected
+		if len(targets) == 0 {
+			for _, camera := range cameras {
+				targets = append(targets, camera.ID)
+			}
+		}
+		// Cap even broad metadata requests; the UI scopes playback up to seven.
+		if len(targets) > 16 {
+			targets = targets[:16]
+		}
+		capability := Capabilities{Motion: "unavailable", Message: "motion_index_unavailable", MotionSource: s.config.MotionMode}
+		for _, camera := range targets {
+			_, clips, readErr := readMotionIndex(s.config.MotionIndexRoot, camera, day, day.AddDate(0, 0, 1))
+			if readErr == nil && clips > 0 {
+				capability.Motion, capability.Message = "available", "motion_index_partial"
+				break
+			}
+		}
+		writeJSON(w, http.StatusOK, capability)
+		return
+	}
 	capability, err := s.source.Capabilities(r.Context(), cameras, selected, day, day.AddDate(0, 0, 1))
 	if err != nil {
 		apiError(w, err)
@@ -181,6 +210,7 @@ func (s *Service) timeline(w http.ResponseWriter, r *http.Request) {
 		apiError(w, err)
 		return
 	}
+	data.Segments = s.mergeCompact(camera, day, day.AddDate(0, 0, 1), data.Segments)
 	if data.Segments == nil {
 		data.Segments = []Segment{}
 	}
@@ -219,10 +249,13 @@ func (s *Service) recordingSummary(w http.ResponseWriter, r *http.Request) {
 	for _, camera := range cameras {
 		go func(camera string) {
 			segments, err := s.source.Recordings(r.Context(), from, to, camera)
+			if err == nil {
+				segments = s.mergeCompact(camera, from, to, segments)
+			}
 			results <- result{camera: camera, segments: segments, err: err}
 		}(camera)
 	}
-	type states struct{ recorded, gap, corrupt map[string]struct{} }
+	type states struct{ recorded, compact, gap, corrupt map[string]struct{} }
 	hours := map[string]*states{}
 	failed := []string{}
 	for range cameras {
@@ -239,12 +272,16 @@ func (s *Service) recordingSummary(w http.ResponseWriter, r *http.Request) {
 					key := cursor.Format("2006-01-02T15")
 					state := hours[key]
 					if state == nil {
-						state = &states{recorded: map[string]struct{}{}, gap: map[string]struct{}{}, corrupt: map[string]struct{}{}}
+						state = &states{recorded: map[string]struct{}{}, compact: map[string]struct{}{}, gap: map[string]struct{}{}, corrupt: map[string]struct{}{}}
 						hours[key] = state
 					}
 					switch segment.State {
 					case "recorded":
-						state.recorded[result.camera] = struct{}{}
+						if segment.Compact {
+							state.compact[result.camera] = struct{}{}
+						} else {
+							state.recorded[result.camera] = struct{}{}
+						}
 					case "gap":
 						state.gap[result.camera] = struct{}{}
 					case "corrupt":
@@ -264,6 +301,7 @@ func (s *Service) recordingSummary(w http.ResponseWriter, r *http.Request) {
 			summary.Hours[hour].Hour = hour
 			if state != nil {
 				summary.Hours[hour].Recorded = len(state.recorded)
+				summary.Hours[hour].Compact = len(state.compact)
 				summary.Hours[hour].Gap = len(state.gap)
 				summary.Hours[hour].Corrupt = len(state.corrupt)
 			}
@@ -285,6 +323,15 @@ func (s *Service) events(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "to must be within 24 hours and camera must be known", http.StatusBadRequest)
 		return
 	}
+	if s.config.MotionIndexRoot != "" {
+		events, analyzed, readErr := readMotionIndex(s.config.MotionIndexRoot, camera, from, to)
+		if readErr != nil || analyzed == 0 {
+			http.Error(w, "motion coverage unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		writeJSON(w, http.StatusOK, events)
+		return
+	}
 	events, err := s.source.Events(r.Context(), from.In(seoul), to.In(seoul), camera)
 	if err != nil {
 		apiError(w, err)
@@ -294,6 +341,10 @@ func (s *Service) events(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) video(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.PathValue("id"), compactPrefix) {
+		s.compactVideo(w, r)
+		return
+	}
 	segment, ok := s.source.Segment(r.PathValue("id"))
 	if !ok {
 		http.NotFound(w, r)

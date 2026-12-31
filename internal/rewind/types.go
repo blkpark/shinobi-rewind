@@ -13,6 +13,7 @@ type Segment struct {
 	Start    time.Time `json:"start"`
 	End      time.Time `json:"end"`
 	State    string    `json:"state"` // recorded, gap, corrupt
+	Compact  bool      `json:"compactArchive,omitempty"`
 	HasAudio *bool     `json:"hasAudio"`
 	Source   string    `json:"-"`
 }
@@ -29,6 +30,7 @@ type Timeline struct {
 type RecordingHour struct {
 	Hour     int `json:"hour"`
 	Recorded int `json:"recorded"`
+	Compact  int `json:"compact,omitempty"`
 	Gap      int `json:"gap"`
 	Corrupt  int `json:"corrupt"`
 }
@@ -42,7 +44,8 @@ type RecordingSummary struct {
 	FailedCameras []string       `json:"failedCameras"`
 }
 type Capabilities struct {
-	Demo    bool   `json:"demo"`
-	Motion  string `json:"motion"` // available, detector_off, unavailable
-	Message string `json:"message"`
+	Demo         bool   `json:"demo"`
+	Motion       string `json:"motion"` // available, detector_off, unavailable
+	Message      string `json:"message"`
+	MotionSource string `json:"motionSource,omitempty"`
 }
