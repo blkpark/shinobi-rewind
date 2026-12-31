@@ -121,7 +121,7 @@ test("a discontinuous seek only triggers a point event at the destination", () =
 });
 
 test("camera labels hide opaque Shinobi monitor IDs", () => {
-  const live = { id: "9nErxs8Swt", name: "201", detector: false };
+  const live = { id: "fixture-monitor-k37", name: "201", detector: false };
   const demo = { id: "CAM-201", name: "Camera 1", detector: false };
   assert.deepEqual(cameraLabel(live), { title: "CAM-201", subtitle: "" });
   assert.deepEqual(cameraLabel(demo), { title: "CAM-201", subtitle: "Camera 1" });
@@ -280,7 +280,7 @@ test("player and timeline keep bounded recovery, fullscreen, and drag wiring", (
   const styles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
   assert.match(app, /syncVideo\(camera, video, masterRef\.current\).*\), 750\)/s);
   assert.match(app, /setPrimarySyncing\(true\)/);
-  assert.match(app, /effectivePlaying = view !== "live" && playing && !primarySyncing && !layoutSyncing/);
+  assert.match(app, /effectivePlaying = view === "control" && playing && !primarySyncing && !layoutSyncing && !groupSyncing/);
   assert.equal(grid.match(/<video\s/g)?.length, 1);
   assert.match(grid, /data-segment-id=\{segment\.id\}/);
   assert.match(grid, /method: "HEAD"[\s\S]*response\.status === 404[\s\S]*onMediaMissing/);
@@ -295,17 +295,19 @@ test("player and timeline keep bounded recovery, fullscreen, and drag wiring", (
   assert.match(grid, /removeAttribute\("src"\)[\s\S]*video\.load\(\)/);
   assert.match(grid, /onCanPlay[\s\S]*onError/);
   assert.match(grid, /timelinePending\.includes\(camera\.id\)[\s\S]*timelineFailed\.includes\(camera\.id\)/);
-  assert.match(app, /requestFullscreen/);
+  const immersive = readFileSync(new URL("../src/lib/immersive.ts", import.meta.url), "utf8");
+  assert.match(immersive, /typeof node.requestFullscreen === "function"/);
+  assert.match(immersive, /document.exitFullscreen\(\)/);
+  assert.match(immersive, /setMode\("viewport"\)/);
   assert.match(grid, /pictureInPictureEnabled/);
   assert.match(grid, /requestPictureInPicture/);
   assert.match(grid, /reportDisplayRequest/);
-  assert.match(app, /ref=\{controlRef\} className="control-view"/);
-  assert.match(app, /document\.exitFullscreen\(\)[\s\S]*element\.requestFullscreen\(\)/);
+  assert.match(app, /ref=\{controlRef\}[\s\S]*viewport-immersive/);
   assert.match(grid, /fullscreenCamera \? ordered\.filter/);
   assert.match(grid, /fullscreenActive \? <ArrowsIn/);
   assert.match(app, /recordingLayoutExpands\(recordingLayout, value\)/);
-  assert.match(grid, /layoutSyncing[\s\S]*readySegments\[camera\.id\] !== target\.id[\s\S]*onLayoutSynced/);
-  assert.match(styles, /\.control-view:fullscreen \{ grid-template-rows: minmax\(0, 1fr\) auto;[\s\S]*\.fullscreen-recording/);
+  assert.match(grid, /layoutSyncing[\s\S]*!mediaIsReady\(camera\.id, target\.id\)[\s\S]*onLayoutSynced/);
+  assert.match(styles, /\.control-view\.viewport-immersive \{ display: grid; grid-template-rows: auto minmax\(0, 1fr\) auto;[\s\S]*\.fullscreen-recording/);
   assert.match(grid, /className="camera-actions"[\s\S]*현재 시각 즐겨찾기[\s\S]*소리[\s\S]*PiP[\s\S]*전체화면/);
   assert.match(styles, /\.supporting-camera header \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto; grid-template-rows: 22px 26px/);
   assert.match(grid, /ResizeObserver/);
@@ -316,6 +318,7 @@ test("player and timeline keep bounded recovery, fullscreen, and drag wiring", (
   assert.match(app, /TimeJumpControl/);
   assert.match(app, /favoriteRangeLabel/);
   assert.match(app, /className="favorite-range"/);
+  assert.match(app, /<RecordingHistory [\s\S]*?onPlay=\{playFromHistory\}/);
   assert.match(timeline, /role="slider"[\s\S]*onPointerDown=.*onPointerMove=.*onPointerUp=.*onKeyDown=/);
   assert.match(timeline, /setPointerCapture/);
   assert.match(timeline, /querySelector<HTMLElement>\("\.timeline-ranges"\)\?\.getBoundingClientRect\(\)/);
@@ -326,7 +329,9 @@ test("player and timeline keep bounded recovery, fullscreen, and drag wiring", (
   assert.match(timeline, /data-favorite-at=\{item\.point\}/);
   assert.match(timeline, /closest<HTMLElement>\("\[data-favorite-at\]"\)[\s\S]*onSeek\(target\)/);
   assert.match(app, /const removeFavorite = \(favorite: Favorite\)/);
-  assert.match(app, /className="favorite-remove"/);
+  assert.match(app, /<FavoritesView [\s\S]*?onRemove=\{removeFavorite\}/);
+  const favoritesView = readFileSync(new URL("../src/components/FavoritesView.tsx", import.meta.url), "utf8");
+  assert.match(favoritesView, /onRemove\(/);
   assert.match(app, /진행 중이거나 검증된 백업은 유지됩니다/);
   assert.match(timeline, /fixed-playhead/);
   assert.match(timeline, /onSeek\(target\)/);
@@ -336,7 +341,7 @@ test("player and timeline keep bounded recovery, fullscreen, and drag wiring", (
   assert.match(search, /value="recorded">\{text\("녹화 있음", "Recorded"\)\}/);
   assert.match(search, /favoriteCountInRange/);
   assert.match(search, /className="record-favorite"/);
-  assert.match(app, /const openSearch = \(\) => \{ if \(view !== "search"\) setDate\(kstDateAt\(Date\.now\(\) \/ 1000\)\); setView\("search"\); \}/);
+  assert.match(app, /const openSearch = \(\) => \{ setSearchMode\("recordings"\); if \(view !== "search"\) setDate\(kstDateAt\(Date\.now\(\) \/ 1000\)\); setView\("search"\); \}/);
   assert.match(search, /원본 구간[\s\S]*formatKSTRange\(second\(artifact\.start\), second\(artifact\.end\), language\)/);
 });
 
@@ -347,16 +352,24 @@ test("live view isolates camera sessions and keeps state labels honest", () => {
   assert.match(live, /visible\.filter\(\(camera\) => statuses\[camera\.id\] === "live"\)/);
   assert.doesNotMatch(live, /Promise\.all\(\[rewindAPI\.liveCapabilities/);
   assert.match(live, /rewindAPI\.liveCapabilities\(controller\.signal\)\.then\(setCapability\)/);
-  assert.match(live, /rewindAPI\.liveCameras\(controller\.signal\)\.then\(setCameras\)/);
+  assert.match(live, /rewindAPI\.liveCameras\(controller\.signal\)\.then\(\(next\) => \{ setCameras\(next\); setListReady\(true\)/);
   assert.match(live, /visibilitychange/);
   assert.match(live, /retryAll/);
   assert.match(live, /aria-label=\{text\("실시간 화질", "Live quality"\)\}/);
   assert.match(live, /\[\['low', '저화질', 'Low'\], \['high', '고화질', 'High'\]\]/);
   assert.match(live, /const starts = videos\.map\(\(video\) => video\.play\(\)\)/);
-  assert.match(live, /fullscreenActive \? "high" : quality/);
+  assert.match(live, /const streamQuality: Quality = quality/);
+  assert.match(live, /fullscreenActive \? immersive\.close\(\) : immersive\.open\(\)/);
   assert.match(live, /const staleTimer = window\.setInterval\(\(\) => \{\s+markLive\(\);/);
   assert.match(live, /hls\?\.destroy\(\)/);
   assert.match(live, /camera\.hasAudio === false \? `\$\{label\.title\} \$\{text\("음성 없음", "no audio"\)\}`/);
   assert.match(live, /aria-pressed=\{pipActive\}/);
   assert.match(live, /aria-pressed=\{fullscreenActive\}/);
+});
+
+test("original footage has priority over overlapping low bitrate footage", () => {
+  const low = { id: "low", state: "recorded", compactArchive: true, start: "2026-07-15T00:05:00+09:00", end: "2026-07-15T00:25:00+09:00" };
+  assert.equal(segmentAt([low, ...segments], at("00:12:00"))?.id, "b");
+  assert.equal(segmentAt([low, ...segments], at("00:21:00"))?.id, "low");
+  assert.equal(videoOffset(low, at("00:21:00")), 960);
 });

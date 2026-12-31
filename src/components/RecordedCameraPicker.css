@@ -1,0 +1,38 @@
+.recorded-camera-picker { min-width: 0; }
+.recorded-camera-trigger, .recorded-camera-single, .recorded-camera-apply, .recorded-camera-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; min-height: 38px; border: 1px solid #35576e; border-radius: 7px; background: #11273a; color: #e8f4fd; font-weight: 600; white-space: nowrap; }
+.recorded-camera-trigger:hover, .recorded-camera-single:hover, .recorded-camera-icon:hover { background: #19384d; }
+.recorded-camera-count { padding-inline: 5px; color: #a8d2ff; font-variant-numeric: tabular-nums; }
+.recorded-camera-dialog { width: min(560px, calc(100vw - 22px)); max-width: none; max-height: calc(100dvh - 28px); padding: clamp(13px, 4vw, 22px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid #3e627c; border-radius: 13px; background: #0a1d2c; color: #e8f4fd; box-shadow: 0 18px 56px #0009; }
+.recorded-camera-dialog::backdrop { background: #03101ab8; }
+.recorded-camera-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 9px; }
+.recorded-camera-header h2 { margin: 0 0 5px; font-size: 20px; }
+.recorded-camera-header p { margin: 0; color: #a9bdcb; font-size: 12px; line-height: 1.5; }
+.recorded-camera-icon { flex: none; inline-size: 36px; padding: 0; }
+.recorded-camera-dialog .recorded-camera-search { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding-inline: 11px; border: 1px solid #35576e; border-radius: 7px; background: #102739; }
+.recorded-camera-search:focus-within { outline: 2px solid #79adff; outline-offset: 2px; }
+.recorded-camera-search input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent; outline: none; }
+.recorded-camera-search input:focus { outline: none; }
+.recorded-camera-search input::placeholder { color: #9bb4c6; }
+.recorded-camera-meta, .recorded-camera-limit { margin: 10px 0 8px; color: #a9bdcb; font-size: 12px; }
+.recorded-camera-limit { color: #f4d480; }
+.recorded-camera-chips { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 8px; }
+.recorded-camera-chips button { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; padding: 4px 7px; border: 1px solid #385977; border-radius: 999px; background: #162e45; color: #b7d8fc; font-size: 11px; }
+.recorded-camera-chips span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recorded-camera-chips svg { flex: none; }
+.recorded-camera-results { list-style: none; padding: 0; margin: 0; border: 1px solid #28485e; border-radius: 7px; }
+.recorded-camera-results li { display: flex; justify-content: space-between; align-items: center; gap: 7px; padding: 4px 7px; }
+.recorded-camera-results li + li { border-top: 1px solid #28485e; }
+.recorded-camera-dialog .recorded-camera-option { display: flex; align-items: center; min-width: 0; min-height: 36px; flex: 1; gap: 8px; cursor: pointer; }
+.recorded-camera-option input { flex: none; margin: 0; inline-size: 17px; block-size: 17px; accent-color: #589efa; }
+.recorded-camera-option span { display: grid; min-width: 0; gap: 1px; }
+.recorded-camera-option strong { overflow-wrap: anywhere; word-break: normal; }
+.recorded-camera-option small { overflow-wrap: anywhere; color: #a9bdcb; }
+.recorded-camera-option .recorded-camera-primary { flex: none; padding: 3px 5px; border-radius: 4px; background: #173a55; color: #b5dbff; font-size: 10px; }
+.recorded-camera-single { flex: none; min-height: 36px; }
+.recorded-camera-pages { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 9px; font-variant-numeric: tabular-nums; }
+.recorded-camera-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 14px; }
+.recorded-camera-apply { border-color: #3885d7; background: #1460bf; color: #fff; }
+.recorded-camera-apply:hover { background: #1a70da; }
+.recorded-camera-empty { margin: 4px 0; padding: 14px; border: 1px dashed #36576b; border-radius: 7px; color: #bdcfdc; }
+@media (max-width: 440px) { .recorded-camera-dialog .recorded-camera-option { gap: 6px; flex-wrap: wrap; } .recorded-camera-option span { flex: 1; } .recorded-camera-option .recorded-camera-primary { margin-inline-start: 23px; } .recorded-camera-dialog { max-height: calc(100dvh - 20px); } }
+@media (prefers-reduced-motion: reduce) { .recorded-camera-picker button { transition: none; } }

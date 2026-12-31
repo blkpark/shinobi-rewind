@@ -4,21 +4,25 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 )
 
 type Config struct {
-	ListenAddr        string
-	Demo              bool
-	ShinobiURL        *url.URL
-	ShinobiGroup      string
-	ShinobiKey        string
-	ShinobiLowChannel string
-	LiveHLSURL        *url.URL
-	HeaderTimeout     time.Duration
-	ArchiveRoot       string
+	ListenAddr         string
+	Demo               bool
+	ShinobiURL         *url.URL
+	ShinobiGroup       string
+	ShinobiKey         string
+	ShinobiLowChannel  string
+	LiveHLSURL         *url.URL
+	HeaderTimeout      time.Duration
+	ArchiveRoot        string
+	CompactArchiveRoot string
+	MotionMode         string
+	MotionIndexRoot    string
 }
 
 func LoadConfig() (Config, error) {
@@ -31,6 +35,21 @@ func LoadConfig() (Config, error) {
 		return Config{}, err
 	}
 	c := Config{ListenAddr: value("LISTEN_ADDR", ":8080"), Demo: demo, ShinobiGroup: os.Getenv("SHINOBI_GROUP_KEY"), ShinobiKey: os.Getenv("SHINOBI_API_KEY"), ShinobiLowChannel: lowChannel, HeaderTimeout: 15 * time.Second, ArchiveRoot: strings.TrimSpace(os.Getenv("ARCHIVE_ROOT"))}
+	if !c.Demo {
+		c.CompactArchiveRoot = strings.TrimSpace(os.Getenv("COMPACT_ARCHIVE_ROOT"))
+		c.MotionMode = strings.ToLower(strings.TrimSpace(value("MOTION_MODE", "off")))
+		c.MotionIndexRoot = strings.TrimSpace(os.Getenv("MOTION_INDEX_ROOT"))
+		switch c.MotionMode {
+		case "off":
+			c.MotionIndexRoot = ""
+		case "internal", "external":
+			if !filepath.IsAbs(c.MotionIndexRoot) {
+				return Config{}, fmt.Errorf("an absolute MOTION_INDEX_ROOT is required when offline motion is enabled")
+			}
+		default:
+			return Config{}, fmt.Errorf("MOTION_MODE must be off, internal, or external")
+		}
+	}
 	if c.Demo {
 		return c, nil
 	}
